@@ -1,0 +1,13 @@
+apiVersion: apps/v1
+kind: Service
+metadata:
+  name: apache-service
+  namespace: apache
+spec:
+  selector: 
+    app: apache
+  ports:
+  - protocol: TCP
+    port: 80    #exposed port in another cluster...
+    targetPort: 80    # container port...
+  type: ClusterIP

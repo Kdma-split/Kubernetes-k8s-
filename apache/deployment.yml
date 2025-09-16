@@ -1,0 +1,25 @@
+apiVersion: apps/v1
+kind: deployment
+metadata: 
+  name: apache-deployment
+  namespace: apache
+spec: 
+  replica: 1
+  selector:
+    matchLabels: 
+      name: apache
+      labels:
+        app: apache
+    
+    spec:
+      containers: 
+      - name: apache
+        image: http:latest
+        ports: 
+        -  containerPort: 80
+        resources:
+          cpu: 100Mi
+          memory: 150Mi
+        limits:
+          cpu: 200Mi
+          memory: 250Mi

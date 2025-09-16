@@ -1,0 +1,37 @@
+kind: Deployment
+apiVersion: apps/v1
+metadata: 
+  name: nginx-replicaSet
+  namespace: nginx
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: nginx
+
+  template: 
+    metadata: 
+      labels: 
+        app: nginx
+    
+    spec: 
+      containers: 
+        - name: nginx
+          image: nginx:latest
+          ports: 80
+          resources:
+            requests:    # Sets the minimum limit...
+              cpu: 100Mi
+              memory: 150Mi
+            limits:       # Sets the maximum limit...
+              cpu: 200Mi
+              memory: 250Mi
+          volumeMounts:
+          - name: deployment-data-volume
+            mountPath: /var/www/html
+      restartPolicy: OnFailure
+      volumes: 
+      - claimName: local-pvc
+        # name: my-vol
+        name: deployment-data-volume
+      

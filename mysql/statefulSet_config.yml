@@ -1,0 +1,48 @@
+kind: StatefulSet
+apiVersion: apps/v1
+metadata: 
+  name: mysql-statefulSet
+  namespace: mysql
+spec:
+  serviceNane: mysql-service
+  replicas: 3
+  selector:
+    matchLabels:
+      spp: mysql
+  template:
+    metadata:
+      labels:
+        app: mysql
+    spec:
+      containers:
+      - name: mysql
+        # image: mysql:latest
+        image: mydqsql:8.0
+        ports:
+        - containerPort: 3306
+        env:
+        - name: MYSQL_ROOT_PASSWORD
+          # value: root
+          valueFrom:
+            configMapKeyRef:
+              name: mysql-secret
+              key: MYSQL_ROOT_PASSWD
+        # - name: MYSQL_ROOT_USER
+        #   value: admin
+        - name: MYSQL_DATABASE
+          # value: db1
+          valueFrom:
+            cnfigMapKeyRef:
+              name: mysql-config-map
+              key: MYSQL_DATABASE
+        volumeMounts:
+        - name: mysql-data
+          mountPath: /var/lib/mysql
+    volumesClaimTemplates: 
+    - metadataa:
+        name: mysql-data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 1Gi

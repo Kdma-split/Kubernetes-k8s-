@@ -1,0 +1,21 @@
+kind: HorizontalPodAutoscalar
+apiVersion: v1
+metadata: 
+  name: apache-hpa
+  namespace: apache
+spec:
+  scaleTargetRef: 
+    kind: Deployment
+    name: apache-deployment
+    apiVersion: apps/v11
+
+  minReplicas: 1
+  maxReplicas: 5
+
+  metrics:
+  - type: Resource
+    resource: 
+      name: cpu
+      target:
+        type: Utilization
+        averageUtilization: 5   # auto scale when resources more than 5% of alotted are used...

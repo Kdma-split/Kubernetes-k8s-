@@ -1,0 +1,46 @@
+kind: Crontab
+apiVersion: batch/v1
+metadata: 
+  name: minute-backup
+  namespace: nginx
+
+spec: 
+  schedule: "*/2 * * * *"
+  jobTemplate: 
+    spec: 
+      template: 
+        metadata:
+          name: minute-backup
+          labels: 
+            app: minute-backup
+
+        spec:
+          containers:
+          - name: backup-container
+            image: busybox:latest
+            command:
+            - "sh"
+            - "-c"
+            - >
+              echo "BACKUP STARTED...";
+              mkdir -p ~/Desktop/backups
+              mkdir -p ~/Desktop/demo-data
+              cd ~/Desktop
+              echo "Directory changed to ~"
+              cp -r /demo-data /backups
+              echo "BACKUP CMPLETED...";
+            volumeMounts:
+            - name: cronJob-data-volume
+              mountPat: ~/Desktop/demo-data
+            - name: cronJob-backup-volume
+              muntPath: ~/Desktop/backups
+          restartPolicy: OnFailure
+          volumes: 
+          - name: cronJob-data-volume
+            hostPath: 
+              path: ~/Desktop/demo-data
+              type: DirectoryOrCreate
+          - name: cronJob-backup-volume
+            hostPath: 
+              path: ~/Desktop/backup-volume
+              type: DirectoryOrCreate

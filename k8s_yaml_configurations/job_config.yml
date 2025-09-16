@@ -1,0 +1,26 @@
+kind: Job
+apiVersion: batch/v1
+metadata:
+  name: demo-job-1
+  namespace: nginx
+
+spec: 
+  parallelism: 1     # number of pods you want to simultaneously work upon the job...
+  completions: 1     # number of times you want the job to repeat / run
+  template: 
+    metadata: 
+      name: demo-job-pod
+      labels:
+        app: bstch-task
+      spec:
+        containers: 
+        - name: batch-cntainer
+          image: busybx:latest
+          command: ["sh", "-c", "echoo HELLO sleep 10"]
+          voluumeMounts:
+          - mountPath: /var/www/html
+            name: my-volume
+        restartPolicy: OnFailure
+        volumes:
+        - claimName: local-pvc
+          name: my-vol

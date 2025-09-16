@@ -1,0 +1,7 @@
+kind: persistentVolumeClaim
+apiVersion: v1
+metadata: 
+  name: local-pvc
+  namespace: nginx   # making it only available to the pods inside the nginx namespace...
+spec:
+  

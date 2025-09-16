@@ -1,0 +1,19 @@
+# ATTENTION:
+#     We are nt providing an specific namespace like "nginx" or so on to a persistent volume as we don't want the whole persistent volume only to be bounded or claimable by the peprsistent volume claims from inside any particular namespace...
+
+kind: PersistentVolume
+apiVersion: v1
+metadata:
+  name: local-pv
+  labels: 
+    app: local-pv
+ 
+spec:
+  capacity: 
+    storage: 1Gi
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: local-storage
+  hostPath:
+    path: /mnt/data

@@ -1,0 +1,424 @@
+TO ENTER INTO THE POD/CONTAINER IN A PARTICULAR NAMESPACE...
+
+kubectl exec -it pod/nginx-pod -n nginx -bash     // ERROR...
+kubectl exec -it pod/nginx-pod -n nginx -- bash     // CORRECT...
+
+
+kubectl describe pod/nginx-pod
+
+
+kubectl get pods -n <__namespace-name__>
+
+kubectl get nodes 
+kubectl get nodes --context <__cluster-name__>
+kubectl get nodes --context kind/<__cluster-name__>    // FOR A kind CLUSTER...
+kind get nodes --context minikube    // FOR A minikube CLUSTER...
+
+kubectl get deployment/nginx-deployment -n nginx --replicas=5
+kubectl scale deployment/nginx-deployment -n nginx --replicas=5
+
+kubectl get pods -n nginx -o wide   // GET MORE DETAILS ABOUT A POD...
+
+
+
+
+MANUALLY PERFORM ROLLING UPDATES...
+
+kubectl rollout deployment/nginx-deployment -n nginx set image=nginx:1.27.3
+kubectl set image deployment/nginx-deployment -n nginx nginx=nginx:1.27.3
+
+
+
+kubectl logs pod/<__pod-name__> -n nginx
+
+
+kubectl delete -f <__yaml-configuration-filename__>
+
+
+
+kubectl get pv
+kubectl apply -f persistentVolumesClaim.yml
+kubectl delete pvc/<__pvc-name__>
+
+
+kubectl describe pod/<__pod-name__> -n <__namespace__>3
+
+kubectl logs pod/<__pod-name__>
+
+
+
+
+If we are running  a kind cluster, then i's basically a docker container and not a real machine. The pods are getting created on some nodes and these are the worker nodes that in reality are running inside docker container (kind cluster runs inside the docker container and not on physical machines unlike kubeadm)...
+
+So while we are making persistentVolumes or persistentVolumeClaims, the path with which we are attaching the data in our persistent volumes (like /mnt/data/) will be inside the docker container and not inside our physical machine...
+
+So, we need to get inside the docker container tofind out what's happening in detail...
+So, to knw more type:
+
+docker ps    // to know the docker container ID of the specific worker node that you want to get into...
+docker exec -it <__Container ID__> bash
+
+Now to verify whether the "/mnt/data/" is created inside the node or not!
+
+
+kubectl get all -n <__namespace__>
+
+
+Again in the case of the services if you are executing kind clusters then the nodes will not be directly available / accessable through the Internet on our physical machine, as remember they are all inside the docker container and not a real machine and so we need to forward the specific port from the docker container using:
+
+docker port-forward service/<__service-name__> -n <__namespace__> 80:80 --address=0.0.0.0
+
+IF PERMISSION ISSUES ARISES, DO :
+
+sudo -E docker port-forward service/<__service-name__> -n <__namespace__> 80:80 --address=0.0.0.0
+
+Here we are running the nginx container, so we needed to expose port 80 (nginx runs on port 80) on our local physical machine...
+
+
+
+
+SETTING UP INGRESS:
+
+PURPOSE: Helps in the routing of a requests between 2 or more different services running inside a same namespace.
+
+EG: Suppose there are 2 services runnning inside a same namespace, namely, "nginx" and "app". Now we want to be routed to the "nginx" service if we pass the route as "/nginx" and to the "app" service. If we pass the route as "/app", on the localhost machine. How is it possible?
+This is made possible with the help of the ingress controller.
+
+Run both the services under a same namespace and then
+
+Ingress Controller Installation steps:
+
+STEP 1:
+kubectl apply -f https://raw.githubusercontent.com/kubernetes/ingress-nginx/controller-v1.13.2/deploy/static/provider/cloud/deploy.yaml
+
+ADDITIONAL STEPS:
+To check which ports are used by your installation of ingress-nginx, look at the output of kubectl -n ingress-nginx get pod -o yaml. In general, you need:
+
+    Port 8443 open between all hosts on which the kubernetes nodes are running. This is used for the ingress-nginx admission controller.
+    Port 80 (for HTTP) and/or 443 (for HTTPS) open to the public on the kubernetes nodes to which the DNS of your apps are pointing.
+
+
+Pre-flight check ¶
+
+A few pods should start in the ingress-nginx namespace:
+
+kubectl get pods --namespace=ingress-nginx
+
+kubectl get services -n nginx
+
+After a while, they should all be running. The following command will wait for the ingress controller pod to be up, running, and ready:
+
+kubectl wait --namespace ingress-nginx \
+  --for=condition=ready pod \
+  --selector=app.kubernetes.io/component=controller \
+  --timeout=120s
+  
+  
+  
+kubectl get service -n ingress-nginx
+
+EXPOSE THE INGRESS CONTROLLER SERVICE IN ORDER TO RUN THE APPLICATION:
+
+kubectl port-forward service/ingress-nginx-controller -n ingress-nginx 80:80 --address=0.0.0.0
+
+ watch kubectl get pods -n <__namespace__>
+
+
+
+
+STATEFUL SETS:
+The statefulSets are used mainly for stateful applications like thte databases where the data inside eac of the running database in the form of containers inside the pods and all the resources associated with the pod must be sustained even if the pods go down...
+
+Thus, the stateful pods are tightly couple all the resources used by it like the volumeClaims, services. 
+
+Thus, we write all the resources used by s stateful pod (statefulSet) inside the same configuration as that of the stateful Set unlike in a deploymen r replicaSet.
+
+In statefulSet we generally use headless service as thsee services allows us to not to expose the pod to the external public internet (thus, cannot be accessed through localhost), thereby safeguarding security of the pod.
+
+If a stateful pod goes down then another pod with the same name spins up unlike in case of normal deployments / replicaSets where pods spin up with any random name and identity. 
+
+
+kubectl get configmap 
+
+
+
+
+PROBES:
+--> Liveness Probe.
+--> Readiness Probe.
+--> Startup Probe.
+
+livenessProbe:      # inside the template.spec.containers
+  httpGet:
+    path: /
+    port: 8000
+
+
+
+
+
+TAINTS / TOLERANCE:
+
+TOLERATION is applied at the level of the ppds...
+TAINT is applied at the level of the nodes...
+
+TAINTS:
+	kube-scheduler decides how and on which node(s) will our pod(s) be scheduled...
+	
+kubectl taint node <__node-name__> prod=true:NoSchedule
+
+kubectl taint node test-worker-node-1 prod=true:NoSchedule
+Now no pods will be scheduled on the "test-worker-node-1".
+
+REMOVE TAINTING:     [put a "-" sign at the end]
+kubectl taint node test-worker-node-1 prod=true:NoSchedule-
+
+
+TOLERANCE:
+
+tolerations:  
+  - key: "prod"
+    operator: "Equal"
+    value: "true"
+    effect: "NoSchedule"
+
+It says: 
+	Endure any node(s) that is/are tainted with "prod=true:NoSchedule".
+	In other words, allow scheduling the pods created by the particular YAML configuration file even in that/those node(s) which are tainted with "prod=true:NoSchedule".
+	
+
+
+SCALING:
+3 types:
+--> Horizontal Pod AutoScalar.
+--> Vertical Pod AutoScalar.
+--> Kubernetes Event Driven AutoScaling
+
+
+Kubernetes Metrics Server:
+
+INSTALLAITON:
+
+FOR KIND CLUSTERS:
+kubectl apply -f https://github.com/kubernetes-sigs/metrics-server/releases/download/v0.5.0/components.yaml
+
+FOR MINIKUBE CLUSTERS:
+minikube addons enable metrics-server
+
+
+kubectl -n kube-system edit deployment metrics-server
+
+This is to bypass the security and add under container.args...
+CONTENT TO BE EDITED IN THE FILE:
+spec:
+  template:
+    spec:
+      containers:
+      - args:
+        - --cert-dir=/tmp
+        - --secure-port=443
+        - --kubelet-preferred-address-types=InternalIP,ExternalIP,Hostname
+        - --kubelet-use-node-status-port
+        - --metric-resolution=15s
+        - --kubelet-insecure-tls
+        name: metrics-server
+        
+RESTART THE METRICS SERVER:
+kubectl -n kube-system rollout restart deployment metrics-server
+
+
+kubectl get pods -n kube-system
+
+kubectl top pod
+
+
+
+
+HORIZONTAL POD AUTOSCALING:
+
+# curl http://apache-service.default.svc.cluster.local
+
+
+# kubectl describe svc apache-service -n apache
+
+# kubectl port-forward service/apache-service -n apache 82:80 --address=0.0.0.0
+
+kubectl top node
+
+kubectl top pod -n <__namespace__>
+
+
+
+
+CUSTOM LOAD GENERATOR:
+
+kubectl run -it load-generator --image=busybox -n apache -- bash
+kubectl get pods -n apache
+kubectl describe pod load-generator -n apache --bash
+
+kubectl run load-generator image=busybox -n apache
+kubectl get pods -n apache
+
+
+kubectl run -i --tty load-generator --image=busybox -n apache /bin/sh
+while true; do
+wget -q -O- http://apache-service.apache.svc/cluster.local
+done
+
+kubectl get hpa -n apache
+
+
+
+
+HORIZONTALLY SCALING:
+Open up 2 terminals and run the load balancer in the apache namespace to increase the traffic and then from the ther terminal just run:   
+watch kubectl get pods -n apache  // updates the status of the pods automatically at regular intervals (2 seconds)... 
+
+you'll see slowly the number of pod replicas available in the namespace will increase upto the limit set (till the number of replicas are not enough to handle the traffic load)...
+
+Now, terminate the load generator pod running in that namespace and yu will see that the number of replicas decreases and pods come down to their minimum count as mentioned in the hpa_config.yaml configuration file. 
+
+
+
+
+
+VERTICAL POD AUTOSCALING
+
+./hack/vpa-up.sh
+
+Open up 2 terminals and run the load balancer in the apache namespace to increase the traffic and then from the ther terminal just run:   
+watch kubectl get pods -n apache  // updates the status of the pods automatically at regular intervals (2 seconds)... 
+
+You'll see as the nodes will auto-adjust to te memory needs and will scale vertically instead of replicating (horizontal scaling).
+
+CAUTION: 
+Do  "kubectl delete -f hpa_config.yml"  to disable the horizontal pd autoscalling...
+
+
+
+
+NODE AFFINITY:
+
+There are certain properties assigned to the nodes which make them very attractive to certain pods and the scheduler tends to schedule those in these particular nodes. Much like the opposite of tainting a node...
+
+kubectl top node   // to see the node consuming the maximum resources
+
+kubectl top pod   // to see the pod consuming the maximum resources
+
+kubectl top pod -n <__namespace__>   // to see the pod consuming the maximum resources inside a certain namespace
+
+
+
+
+
+ROLE BASED ACCESS CONTROL (RBAC):
+
+--> There are roles that are an analogy to a rulebook, mentioning all the rules (roles or accesses) allowed.
+--> These roles are assigned to either "Service" (at the level of the nodes) or "User"(at the level of the clusters).
+--> The association of the role with the User (Cluster Role Binder) or Service (Role Binder) takes place through "Role-Binders".
+
+
+kubectl auth whoami
+
+kubectl auth can-i get pods
+
+kubectl auth can-i get pods -n apache
+
+kubectl auth can-i get deployment -n apache
+
+After appplying the below 2 configuration files, the "Role" and the "Service" are both made. Now all we need is a "Role-Binder" that will bind the "Role" with the "Service-Account"...
+
+kubectl apply -f role_config.yml
+kubectl apply -f service_account_config.yml
+
+kubectl get roles -n apache
+kubectl get serviceaccount -n apache
+
+Do:
+kubectl auth can-i get pods --as=apache-user -n apache
+
+You'll see that the answer says "no" in spite the role , because the role is still not assigned to the Service-Account ("apache-user"). Thus apply the "role_binding_config.yml"...
+
+kubectl apply -f role_binding_config.yml
+
+Now do,
+kubectl auth can-i get pods --as=apache-user -n apache
+
+You'll see "yes"... [Role successfully binded!]
+
+
+CAUTION:
+kubectl auth can-i get pods --as=apache-user
+will give no, as no namespace is specified => refers to the "default" namespace, where roles are not made...
+
+
+
+
+
+
+SETTING UP A DASHBOARD IN KUBERNETES:
+
+kubectl -n kubernetes-dashboard create token admin-user
+
+kubectl proxy 8001:8001 --address=0.0.0.0
+
+kubectl proxy --port=8001 --address=0.0.0.0 --accept-hosts='.*'
+
+
+
+
+
+
+
+
+
+
+
+CUSTOM RESOURCE DEFINITION (CRD):
+
+
+
+
+
+
+
+
+
+
+OPERATORS:
+For instance there are Argo CD operators, Prometeus Operators, etc to program certain logics into your resources in kubernetes.
+
+KOPF Python  (Kubernetes Operator Python Framework) -- 
+A framework and a library to make Kubernetes operators development easier, just in a few lines of Python code.
+
+
+
+
+
+
+
+
+HELM  --  A Package Manager for Kubernetes...
+
+INSTALLING HELM: 
+
+chmod +700 get_helm.sh
+./get_helm.sh
+
+helm create apache-helm-chart
+
+helm package . (outside the director - "apache-helm-chart" created by the helm)  
+
+helm package apache-helm-cart (outside the director - "apache-helm-chart" created by the helm)
+
+helm install dev-apache apache-helm-chart
+helm install prod-apace apache-helm-chart
+
+helm uninstall dev-apache
+
+helm install dev-apache apache-helm-chart -n dev-apache --create-namespace
+helm install prod-apache apache-helm-chart -n prod-apache --create-namespace
+
+helm upgrade prod-apache apache-helm-chart
+
+helm rollback prod-apache 1 -n prod-apache
